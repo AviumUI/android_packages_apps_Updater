@@ -44,6 +44,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.graphics.Insets
@@ -55,12 +56,13 @@ import androidx.lifecycle.lifecycleScope
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.preference.PreferenceManager
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.bottomappbar.BottomAppBar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.progressindicator.CircularProgressIndicator
+import com.google.android.material.loadingindicator.LoadingIndicator
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import io.noties.markwon.Markwon
 import kotlinx.coroutines.Dispatchers
@@ -98,9 +100,11 @@ import java.text.NumberFormat
 import java.util.UUID
 
 class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
+    private val mMainContainer by lazy { requireViewById<View>(R.id.mainContainer) }
+    private val mAppBar by lazy { requireViewById<AppBarLayout>(R.id.appbar) }
     private val mBottomAppBar by lazy { requireViewById<BottomAppBar>(R.id.bottomAppBar) }
-    private val mCircularProgress by lazy {
-        requireViewById<CircularProgressIndicator>(R.id.updateRefreshProgress)
+    private val mLoadingIndicator by lazy {
+        requireViewById<LoadingIndicator>(R.id.updateRefreshProgress)
     }
     private val mCircularProgressContainer by lazy {
         requireViewById<FrameLayout>(R.id.updateRefreshProgressContainer)
@@ -181,6 +185,7 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
     private var importDialog: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_updates)
 
@@ -204,18 +209,36 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
     }
 
     private fun setupInsets() {
-        ViewCompat.setOnApplyWindowInsetsListener(this.requireViewById(android.R.id.content))
-        { v: View,
-          windowInsets: WindowInsetsCompat ->
-            val insets: Insets =
-                windowInsets.getInsets(
-                    (WindowInsetsCompat.Type.systemBars() or
-                            WindowInsetsCompat.Type.ime() or
-                            WindowInsetsCompat.Type.displayCutout())
-                )
-            val statusBarHeight: Int =
-                this.window.decorView.rootWindowInsets.getInsets(WindowInsetsCompat.Type.statusBars()).top
-            v.setPadding(insets.left, statusBarHeight, insets.right, insets.bottom)
+        val baseScrollBottomPx = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            96f,
+            resources.displayMetrics,
+        ).toInt()
+        ViewCompat.setOnApplyWindowInsetsListener(mMainContainer) { v: View, windowInsets: WindowInsetsCompat ->
+            val insets: Insets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.ime() or
+                    WindowInsetsCompat.Type.displayCutout(),
+            )
+            v.setPadding(insets.left, 0, insets.right, 0)
+            mAppBar.setPadding(
+                mAppBar.paddingLeft,
+                insets.top,
+                mAppBar.paddingRight,
+                mAppBar.paddingBottom,
+            )
+            mBottomAppBar.setPadding(
+                mBottomAppBar.paddingLeft,
+                mBottomAppBar.paddingTop,
+                mBottomAppBar.paddingRight,
+                insets.bottom,
+            )
+            mNestedScrollView.setPadding(
+                mNestedScrollView.paddingLeft,
+                mNestedScrollView.paddingTop,
+                mNestedScrollView.paddingRight,
+                baseScrollBottomPx + insets.bottom,
+            )
             WindowInsetsCompat.CONSUMED
         }
     }
@@ -234,7 +257,9 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
             mUpdateInfoWarning.isVisible = false
             downloadUpdatesList(true)
         }
-        mSwipeRefresh.setProgressBackgroundColorSchemeResource(R.color.background)
+        mSwipeRefresh.setProgressBackgroundColorSchemeResource(
+            com.android.settingslib.widget.theme.R.color.settingslib_materialColorSurfaceBright
+        )
         // Not sure if there's a better way
         val typedValue = TypedValue()
         theme.resolveAttribute(android.R.attr.colorAccent, typedValue, true)
@@ -314,7 +339,7 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
         }
 
         importDialog =
-            MaterialAlertDialogBuilder(this)
+            alertDialogBuilder()
                 .setTitle(R.string.local_update_import)
                 .setView(R.layout.progress_dialog)
                 .setCancelable(false)
@@ -330,7 +355,7 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
         }
 
         if (update == null) {
-            MaterialAlertDialogBuilder(this)
+            alertDialogBuilder()
                 .setTitle(R.string.local_update_import)
                 .setMessage(R.string.local_update_import_failure)
                 .setPositiveButton(android.R.string.ok, null)
@@ -342,7 +367,7 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
             UpdaterController.getInstance(this).deleteUpdate(update.downloadId)
         }
 
-        MaterialAlertDialogBuilder(this)
+        alertDialogBuilder()
             .setTitle(R.string.local_update_import)
             .setMessage(getString(R.string.local_update_import_success, update.version))
             .setPositiveButton(R.string.local_update_import_install) { _: DialogInterface?, _: Int ->
@@ -358,21 +383,29 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
             .show()
     }
 
+    private fun alertDialogBuilder(): MaterialAlertDialogBuilder =
+        MaterialAlertDialogBuilder(
+            this,
+            com.android.settingslib.widget.theme.R.style.Theme_AlertDialog_SettingsLib_Expressive,
+        )
+
     private fun startRefreshAnimation() {
         mCircularProgressContainer.isVisible = true
-        mCircularProgress.isVisible = true
+        mLoadingIndicator.isVisible = true
         mCurrentBuildInfo.isVisible = false
         mUpdateStatusLayout.isVisible = false
         mBottomAppBar.isVisible = false
         mUpdateStatus.setText(R.string.checking_for_update)
-        mCircularProgress.indicatorSize = 600
-        mCircularProgress.animate().alpha(1f).start()
-        mCircularProgress.show()
+        mLoadingIndicator.animate().cancel()
+        mLoadingIndicator.alpha = 0f
+        mLoadingIndicator.show()
+        mLoadingIndicator.animate().alpha(1f).setDuration(180L).start()
     }
 
     private fun stopRefreshAnimation() {
-        mCircularProgress.animate().alpha(0f).start()
-        mCircularProgress.isVisible = false
+        mLoadingIndicator.animate().cancel()
+        mLoadingIndicator.hide()
+        mLoadingIndicator.isVisible = false
         mCircularProgressContainer.isVisible = false
         mUpdateStatusLayout.isVisible = true
         mBottomAppBar.isVisible = true
@@ -848,7 +881,7 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
     }
 
     private fun getDeleteDialog(downloadId: String): MaterialAlertDialogBuilder {
-        return MaterialAlertDialogBuilder(this)
+        return alertDialogBuilder()
             .setTitle(R.string.confirm_delete_dialog_title)
             .setMessage(R.string.confirm_delete_dialog_message)
             .setPositiveButton(android.R.string.ok) { _: DialogInterface?, _: Int ->
@@ -871,13 +904,13 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
                     resources.getInteger(R.integer.battery_ok_percentage_discharging),
                     resources.getInteger(R.integer.battery_ok_percentage_charging),
                 )
-            return MaterialAlertDialogBuilder(this)
+            return alertDialogBuilder()
                 .setTitle(R.string.dialog_battery_low_title)
                 .setMessage(message)
                 .setPositiveButton(android.R.string.ok, null)
         }
         if (isScratchMounted) {
-            return MaterialAlertDialogBuilder(this)
+            return alertDialogBuilder()
                 .setTitle(R.string.dialog_scratch_mounted_title)
                 .setMessage(R.string.dialog_scratch_mounted_message)
                 .setPositiveButton(android.R.string.ok, null)
@@ -897,7 +930,7 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
         val buildDate: String = getDateLocalizedUTC(this, DateFormat.MEDIUM, update.timestamp)
         val buildInfoText: String =
             getString(R.string.list_build_version_date, update.version, buildDate)
-        return MaterialAlertDialogBuilder(this)
+        return alertDialogBuilder()
             .setTitle(R.string.apply_update_dialog_title)
             .setMessage(getString(resId, buildInfoText, getString(android.R.string.ok)))
             .setPositiveButton(android.R.string.ok) { _: DialogInterface?, _: Int ->
@@ -908,7 +941,8 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
 
     private val rebootInstallationDialog: MaterialAlertDialogBuilder
         get() {
-            return MaterialAlertDialogBuilder(this)
+            return alertDialogBuilder()
+                .setTitle(R.string.action_reboot)
                 .setMessage(R.string.reboot_installation_dialog_message)
                 .setPositiveButton(android.R.string.ok) { _: DialogInterface?, _: Int ->
                     val pm: PowerManager = getSystemService(PowerManager::class.java)!!
@@ -919,7 +953,8 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
 
     private val cancelInstallationDialog: MaterialAlertDialogBuilder
         get() {
-            return MaterialAlertDialogBuilder(this)
+            return alertDialogBuilder()
+                .setTitle(R.string.action_cancel)
                 .setMessage(R.string.cancel_installation_dialog_message)
                 .setPositiveButton(android.R.string.ok) { _: DialogInterface?, _: Int ->
                     val intent = Intent(this, UpdaterService::class.java)

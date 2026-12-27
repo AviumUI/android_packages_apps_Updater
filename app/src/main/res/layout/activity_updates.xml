@@ -4,43 +4,44 @@
     android:id="@+id/mainContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true">
+    android:background="@color/background">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginBottom="24dp"
         android:orientation="vertical">
 
         <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
             android:id="@+id/swipeRefresh"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:elevation="8dp">
+            android:layout_height="match_parent">
 
             <androidx.core.widget.NestedScrollView
                 android:id="@+id/nestedScrollView"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent">
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingBottom="96dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
                     android:orientation="vertical">
 
                     <com.google.android.material.appbar.AppBarLayout
                         android:id="@+id/appbar"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:background="@android:color/transparent">
+                        android:background="@android:color/transparent"
+                        app:elevation="0dp">
 
                         <com.google.android.material.appbar.MaterialToolbar
                             android:id="@+id/toolbar"
                             android:layout_width="match_parent"
-                            android:layout_marginHorizontal="4dp"
                             android:layout_height="wrap_content"
-                            app:menu="@menu/menu_toolbar">
+                            android:layout_marginHorizontal="4dp"
+                            app:menu="@menu/menu_toolbar"
+                            app:navigationIconTint="?attr/colorOnSurface">
 
                             <ImageView
                                 android:id="@+id/updateIcon"
@@ -56,15 +57,16 @@
                     </com.google.android.material.appbar.AppBarLayout>
 
                     <LinearLayout
-                        android:orientation="vertical"
                         android:layout_width="match_parent"
-                        android:layout_marginHorizontal="24dp"
-                        android:layout_height="wrap_content">
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="16dp"
+                        android:orientation="vertical">
 
                         <TextView
                             android:id="@+id/updateStatus"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="8dp"
                             android:layout_marginTop="16dp"
                             android:text="@string/system_up_to_date"
                             android:textAppearance="@style/TextAppearance.Material3.DisplaySmall.Emphasized"
@@ -80,7 +82,8 @@
                                 android:id="@+id/updateInfoWarning"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="16dp"
+                                android:layout_marginHorizontal="8dp"
+                                android:layout_marginTop="12dp"
                                 android:text="@string/snack_updates_check_failed"
                                 android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                                 android:textColor="?attr/colorError"
@@ -94,8 +97,10 @@
                                 android:id="@+id/changelogSection"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
+                                android:layout_marginHorizontal="8dp"
                                 android:layout_marginTop="16dp"
-                                android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+                                android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                                android:textColor="?attr/colorOnSurface" />
 
                             <include layout="@layout/metered_card_warning_card" />
                         </LinearLayout>
@@ -109,51 +114,60 @@
         android:id="@+id/updateRefreshProgressContainer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginTop="16dp"
         android:visibility="gone">
 
-        <com.google.android.material.progressindicator.CircularProgressIndicator
+        <com.google.android.material.loadingindicator.LoadingIndicator
             android:id="@+id/updateRefreshProgress"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            style="@style/Widget.Material3.LoadingIndicator.Contained"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:indeterminate="true"
-            app:trackCornerRadius="24dp"
-            app:trackThickness="12dp" />
+            app:containerHeight="64dp"
+            app:containerWidth="64dp"
+            app:indicatorSize="44dp" />
     </FrameLayout>
 
     <com.google.android.material.bottomappbar.BottomAppBar
         android:id="@+id/bottomAppBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@color/background"
+        app:backgroundTint="@color/background"
+        app:contentInsetEnd="0dp"
         app:contentInsetStart="0dp"
-        android:layout_gravity="bottom">
+        app:elevation="0dp">
 
-        <FrameLayout
-            android:paddingHorizontal="16dp"
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:divider="@drawable/button_bar_divider"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="12dp"
+            android:showDividers="middle">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/secondaryButton"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:backgroundTint="?colorPrimary"
+                style="@style/Widget.Material3Expressive.Button.TonalButton"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
                 android:text="@string/action_cancel"
-                android:textColor="?colorOnPrimary"
                 android:textSize="16sp"
-                android:visibility="gone" />
+                android:visibility="gone"
+                app:cornerRadius="28dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/primaryButton"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:backgroundTint="?colorPrimary"
+                style="@style/Widget.Material3Expressive.Button"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
                 android:text="@string/check_for_update"
-                android:textColor="?colorOnPrimary"
-                android:textSize="16sp" />
-        </FrameLayout>
+                android:textSize="16sp"
+                app:cornerRadius="28dp" />
+        </LinearLayout>
     </com.google.android.material.bottomappbar.BottomAppBar>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

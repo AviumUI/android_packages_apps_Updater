@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2025 PixelOS
+ * Copyright (C) 2026 The AviumUI Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,47 +18,39 @@ package org.avium.updater
 
 import android.os.Bundle
 import android.os.SystemProperties
-import androidx.activity.enableEdgeToEdge
 import androidx.annotation.CallSuper
 import androidx.annotation.XmlRes
-import androidx.appcompat.app.AppCompatActivity
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
-import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
 import androidx.preference.SwitchPreferenceCompat
-import com.google.android.material.appbar.MaterialToolbar
+import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
+import com.android.settingslib.widget.SettingsBasePreferenceFragment
 import org.avium.updater.controller.UpdaterController
 import org.avium.updater.misc.Constants
 import org.avium.updater.misc.Utils
 
-class SettingsActivity : AppCompatActivity(R.layout.activity_settings) {
-    private val toolbar by lazy { findViewById<MaterialToolbar>(R.id.toolbar) }
+class SettingsActivity : CollapsingToolbarBaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Enable edge-to-edge
-        enableEdgeToEdge()
-
         super.onCreate(savedInstanceState)
-
-        setSupportActionBar(toolbar)
-        supportActionBar?.apply { setDisplayHomeAsUpEnabled(true) }
+        setTitle(R.string.menu_preferences)
 
         if (savedInstanceState == null) {
             supportFragmentManager
                 .beginTransaction()
-                .replace(R.id.settingsContainer, RootSettingsFragment())
+                .replace(com.android.settingslib.collapsingtoolbar.R.id.content_frame, RootSettingsFragment())
                 .commit()
         }
     }
 
-    override fun onSupportNavigateUp(): Boolean {
-        onBackPressedDispatcher.onBackPressed()
+    override fun onNavigateUp(): Boolean {
+        finish()
         return true
     }
 
     abstract class SettingsFragment(@XmlRes private val preferencesResId: Int) :
-        PreferenceFragmentCompat() {
+        SettingsBasePreferenceFragment() {
 
         @CallSuper
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -66,7 +59,9 @@ class SettingsActivity : AppCompatActivity(R.layout.activity_settings) {
     }
 
     class RootSettingsFragment : SettingsFragment(R.xml.preferences) {
-        private var updaterController: UpdaterController = UpdaterController.getInstance(context)
+        private val updaterController by lazy {
+            UpdaterController.getInstance(requireContext())
+        }
 
         private val autoUpdateCheck by lazy {
             findPreference<SwitchPreferenceCompat>(Constants.PREF_AUTO_UPDATES_CHECK)!!
@@ -84,6 +79,7 @@ class SettingsActivity : AppCompatActivity(R.layout.activity_settings) {
         private val generalCategory by lazy {
             preferenceScreen.findPreference<PreferenceCategory>("general")!!
         }
+
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             super.onCreatePreferences(savedInstanceState, rootKey)
 
@@ -148,7 +144,6 @@ class SettingsActivity : AppCompatActivity(R.layout.activity_settings) {
                         true
                     }
             }
-
         }
 
         private fun supportsPerfMode(): Boolean {

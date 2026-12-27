@@ -28,7 +28,9 @@
 
         <activity
             android:name=".SettingsActivity"
-            android:parentActivityName=".UpdatesActivity" />
+            android:label="@string/menu_preferences"
+            android:parentActivityName=".UpdatesActivity"
+            android:theme="@style/Theme.SubSettingsBase.Expressive" />
 
         <activity
             android:name=".UpdatesActivity"
