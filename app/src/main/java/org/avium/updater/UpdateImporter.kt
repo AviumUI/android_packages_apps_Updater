@@ -63,6 +63,8 @@ class UpdateImporter(private val activity: Activity, private val callbacks: Call
         return onPicked(data.data!!)
     }
 
+    fun startImport(uri: Uri): Boolean = onPicked(uri)
+
     private fun onPicked(uri: Uri): Boolean {
         callbacks.onImportStarted()
 

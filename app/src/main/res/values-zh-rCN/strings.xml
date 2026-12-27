@@ -117,4 +117,23 @@
     <string name="general_header">常规</string>
     <string name="text_download_size_unknown">未知</string>
     <string name="fetch_changelogs_failed">获取更新日志失败</string>
+    <string name="updater_changelog_title">更新日志</string>
+    <string name="updater_view_full_changelog">查看完整更新日志</string>
+    <string name="updater_loading_changelog">正在加载更新日志…</string>
+    <string name="updater_system_info_header">当前系统</string>
+    <string name="updater_update_details_header">更新详情</string>
+    <string name="updater_file_size_label">安装包大小</string>
+    <string name="updater_file_name_label">安装包文件</string>
+    <string name="updater_build_version_label">系统版本</string>
+    <string name="updater_more_options">更多选项</string>
+    <string name="updater_export_update">导出更新包</string>
+    <string name="updater_exporting_update">正在导出更新包…</string>
+    <string name="updater_export_success">更新包导出成功</string>
+    <string name="updater_export_failed">导出更新包失败</string>
+    <string name="updater_copy_info">复制更新信息</string>
+    <string name="updater_share_info">分享更新信息</string>
+    <string name="updater_info_copied">更新信息已复制到剪贴板</string>
+    <string name="updater_never_checked">尚未检查</string>
+    <string name="updater_navigate_up">返回</string>
 </resources>
+

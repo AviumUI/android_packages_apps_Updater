@@ -152,4 +152,23 @@
 
     <string name="fetch_changelogs_failed">Failed to fetch changelogs</string>
 
+    <string name="updater_changelog_title">Changelog</string>
+    <string name="updater_view_full_changelog">View full changelog</string>
+    <string name="updater_loading_changelog">Loading changelog…</string>
+    <string name="updater_system_info_header">Current system</string>
+    <string name="updater_update_details_header">Update details</string>
+    <string name="updater_file_size_label">Package size</string>
+    <string name="updater_file_name_label">Package file</string>
+    <string name="updater_build_version_label">System version</string>
+    <string name="updater_more_options">More options</string>
+    <string name="updater_export_update">Export update</string>
+    <string name="updater_exporting_update">Exporting update…</string>
+    <string name="updater_export_success">Update exported successfully</string>
+    <string name="updater_export_failed">Failed to export update</string>
+    <string name="updater_copy_info">Copy update info</string>
+    <string name="updater_share_info">Share update info</string>
+    <string name="updater_info_copied">Update info copied to clipboard</string>
+    <string name="updater_never_checked">Not checked yet</string>
+    <string name="updater_navigate_up">Navigate up</string>
 </resources>
+

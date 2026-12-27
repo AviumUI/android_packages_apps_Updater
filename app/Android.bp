@@ -1,5 +1,6 @@
 //
 // Copyright (C) 2022-2024 The LineageOS Project
+// Copyright (C) 2026 The AviumUI Project
 //
 // SPDX-License-Identifier: Apache-2.0
 //
@@ -27,10 +28,21 @@ android_app {
     ],
 
     static_libs: [
-        // DO NOT EDIT THIS SECTION MANUALLY
+        "androidx.activity_activity-compose",
+        "androidx.annotation_annotation",
         "androidx.appcompat_appcompat",
+        "androidx.compose.animation_animation",
+        "androidx.compose.foundation_foundation",
+        "androidx.compose.foundation_foundation-layout",
+        "androidx.compose.material3_material3",
+        "androidx.compose.material_material-icons-core",
+        "androidx.compose.material_material-icons-extended",
+        "androidx.compose.runtime_runtime",
+        "androidx.compose.ui_ui",
+        "androidx.compose.ui_ui-graphics",
         "androidx.core_core-ktx",
         "androidx.graphics_graphics-shapes",
+        "androidx.lifecycle_lifecycle-runtime-ktx",
         "androidx.localbroadcastmanager_localbroadcastmanager",
         "androidx.preference_preference",
         "androidx.swiperefreshlayout_swiperefreshlayout",
@@ -46,7 +58,7 @@ android_app {
     required: [
         "privapp_whitelist_org.avium.updater",
         "default-permissions_org.avium.updater",
-        "init.aviumui-updater.rc"
+        "init.aviumui-updater.rc",
     ],
 }
 
