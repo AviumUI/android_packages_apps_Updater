@@ -39,76 +39,106 @@ import java.io.File
 import java.io.IOException
 import java.util.Date
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 class UpdatesCheckReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (Intent.ACTION_BOOT_COMPLETED == intent.action) {
-            cleanupDownloadsDir(context)
+        val appContext = context.applicationContext
+        val action = intent.action
+        val pendingResult = goAsync()
+        val finished = AtomicBoolean(false)
+        fun finishOnce() {
+            if (finished.compareAndSet(false, true)) {
+                pendingResult.finish()
+            }
         }
 
-        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
-
-        if (!isUpdateCheckEnabled(context)) {
-            return
-        }
-
-        if (Intent.ACTION_BOOT_COMPLETED == intent.action) {
-            // Set a repeating alarm on boot to check for new updates once per day
-            scheduleRepeatingUpdatesCheck(context)
-        }
-
-        if (!isNetworkAvailable(context)) {
-            Log.d(TAG, "Network not available, scheduling new check")
-            scheduleUpdatesCheck(context)
-            return
-        }
-
-        val json = getCachedUpdateList(context)
-        val jsonNew = File(json.absolutePath + UUID.randomUUID())
-        val url = getServerURL(context)
-        val callback: DownloadClient.DownloadCallback =
-            object : DownloadClient.DownloadCallback {
-                override fun onFailure(cancelled: Boolean) {
-                    Log.e(TAG, "Could not download updates list, scheduling new check")
-                    scheduleUpdatesCheck(context)
+        Thread {
+            var asyncStarted = false
+            try {
+                if (Intent.ACTION_BOOT_COMPLETED == action) {
+                    cleanupDownloadsDir(appContext)
                 }
 
-                override fun onResponse(headers: DownloadClient.Headers) {}
+                val preferences = PreferenceManager.getDefaultSharedPreferences(appContext)
 
-                override fun onSuccess() {
-                    try {
-                        if (json.exists() && checkForNewUpdates(json, jsonNew)) {
-                            showNotification(context)
-                            updateRepeatingUpdatesCheck(context)
+                if (!isUpdateCheckEnabled(appContext)) {
+                    return@Thread
+                }
+
+                if (Intent.ACTION_BOOT_COMPLETED == action) {
+                    // Set a repeating alarm on boot to check for new updates once per day
+                    scheduleRepeatingUpdatesCheck(appContext)
+                }
+
+                if (!isNetworkAvailable(appContext)) {
+                    Log.d(TAG, "Network not available, scheduling new check")
+                    scheduleUpdatesCheck(appContext)
+                    return@Thread
+                }
+
+                val json = getCachedUpdateList(appContext)
+                val jsonNew = File(json.absolutePath + UUID.randomUUID())
+                val url = getServerURL(appContext)
+                val callback: DownloadClient.DownloadCallback =
+                    object : DownloadClient.DownloadCallback {
+                        override fun onFailure(cancelled: Boolean) {
+                            Log.e(TAG, "Could not download updates list, scheduling new check")
+                            jsonNew.delete()
+                            scheduleUpdatesCheck(appContext)
+                            finishOnce()
                         }
-                        jsonNew.renameTo(json)
-                        val currentMillis = System.currentTimeMillis()
-                        preferences.edit().putLong(Constants.PREF_LAST_UPDATE_CHECK, currentMillis)
-                            .apply()
-                        // In case we set a one-shot check because of a previous failure
-                        cancelUpdatesCheck(context)
-                    } catch (e: IOException) {
-                        Log.e(TAG, "Could not parse list, scheduling new check", e)
-                        scheduleUpdatesCheck(context)
-                    } catch (e: JSONException) {
-                        Log.e(TAG, "Could not parse list, scheduling new check", e)
-                        scheduleUpdatesCheck(context)
+
+                        override fun onResponse(headers: DownloadClient.Headers) {}
+
+                        override fun onSuccess() {
+                            try {
+                                if (json.exists() && checkForNewUpdates(json, jsonNew)) {
+                                    showNotification(appContext)
+                                    updateRepeatingUpdatesCheck(appContext)
+                                }
+                                if (!jsonNew.renameTo(json)) {
+                                    jsonNew.delete()
+                                }
+                                val currentMillis = System.currentTimeMillis()
+                                preferences.edit().putLong(Constants.PREF_LAST_UPDATE_CHECK, currentMillis)
+                                    .apply()
+                                // In case we set a one-shot check because of a previous failure
+                                cancelUpdatesCheck(appContext)
+                            } catch (e: IOException) {
+                                Log.e(TAG, "Could not parse list, scheduling new check", e)
+                                jsonNew.delete()
+                                scheduleUpdatesCheck(appContext)
+                            } catch (e: JSONException) {
+                                Log.e(TAG, "Could not parse list, scheduling new check", e)
+                                jsonNew.delete()
+                                scheduleUpdatesCheck(appContext)
+                            } finally {
+                                finishOnce()
+                            }
+                        }
                     }
+
+                try {
+                    val downloadClient =
+                        DownloadClient.Builder()
+                            .setUrl(url)
+                            .setDestination(jsonNew)
+                            .setDownloadCallback(callback)
+                            .build()
+                    downloadClient.start()
+                    asyncStarted = true
+                } catch (e: IOException) {
+                    Log.e(TAG, "Could not fetch list, scheduling new check", e)
+                    jsonNew.delete()
+                    scheduleUpdatesCheck(appContext)
+                }
+            } finally {
+                if (!asyncStarted) {
+                    finishOnce()
                 }
             }
-
-        try {
-            val downloadClient =
-                DownloadClient.Builder()
-                    .setUrl(url)
-                    .setDestination(jsonNew)
-                    .setDownloadCallback(callback)
-                    .build()
-            downloadClient.start()
-        } catch (e: IOException) {
-            Log.e(TAG, "Could not fetch list, scheduling new check", e)
-            scheduleUpdatesCheck(context)
-        }
+        }.start()
     }
 
     companion object {

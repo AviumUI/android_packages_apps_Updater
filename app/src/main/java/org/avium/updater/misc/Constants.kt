@@ -21,7 +21,9 @@ object Constants {
     const val AB_PAYLOAD_PROPERTIES_PATH: String = "payload_properties.txt"
     const val PREF_LAST_UPDATE_CHECK: String = "last_update_check"
     const val PREF_AUTO_UPDATES_CHECK: String = "auto_updates_check"
+    const val DEFAULT_AUTO_UPDATES_CHECK: Boolean = true
     const val PREF_AB_PERF_MODE: String = "ab_perf_mode"
+    const val DEFAULT_AB_PERF_MODE: Boolean = false
     const val PREF_NEEDS_REBOOT_ID: String = "needs_reboot_id"
     const val UNCRYPT_FILE_EXT: String = ".uncrypt"
     const val PROP_AB_DEVICE: String = "ro.build.ab_update"

@@ -36,11 +36,13 @@ import org.avium.updater.model.UpdateStatus;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class UpdaterController {
 
@@ -59,9 +61,9 @@ public class UpdaterController {
     private final PowerManager.WakeLock mWakeLock;
 
     private final File mDownloadRoot;
-    private final Set<String> mVerifyingUpdates = new HashSet<>();
-    private final Map<String, DownloadEntry> mDownloads = new HashMap<>();
-    private int mActiveDownloads = 0;
+    private final Set<String> mVerifyingUpdates = Collections.synchronizedSet(new HashSet<>());
+    private final Map<String, DownloadEntry> mDownloads = new ConcurrentHashMap<>();
+    private final AtomicInteger mActiveDownloads = new AtomicInteger(0);
 
     private UpdaterController(Context context) {
         mBroadcastManager = LocalBroadcastManager.getInstance(context);
@@ -128,20 +130,20 @@ public class UpdaterController {
         }
     }
 
-    private void addDownloadClient(DownloadEntry entry, DownloadClient downloadClient) {
+    private synchronized void addDownloadClient(DownloadEntry entry, DownloadClient downloadClient) {
         if (entry.mDownloadClient != null) {
             return;
         }
         entry.mDownloadClient = downloadClient;
-        mActiveDownloads++;
+        mActiveDownloads.incrementAndGet();
     }
 
-    private void removeDownloadClient(DownloadEntry entry) {
+    private synchronized void removeDownloadClient(DownloadEntry entry) {
         if (entry.mDownloadClient == null) {
             return;
         }
         entry.mDownloadClient = null;
-        mActiveDownloads--;
+        mActiveDownloads.updateAndGet(v -> Math.max(0, v - 1));
     }
 
     private DownloadClient.DownloadCallback getDownloadCallback(final String downloadId) {
@@ -233,7 +235,7 @@ public class UpdaterController {
                 }
                 final long now = SystemClock.elapsedRealtime();
                 int progress = Math.round(bytesRead * 100f / contentLength);
-                if (progress != mProgress || mLastUpdate - now > MAX_REPORT_INTERVAL_MS) {
+                if (progress != mProgress || now - mLastUpdate > MAX_REPORT_INTERVAL_MS) {
                     mProgress = progress;
                     mLastUpdate = now;
                     update.setProgress(progress);
@@ -254,7 +256,7 @@ public class UpdaterController {
                     if (entry != null) {
                         Update update = entry.mUpdate;
                         File file = update.getFile();
-                        if (file.exists() && verifyPackage(file)) {
+                        if (file != null && file.exists() && verifyPackage(file)) {
                             //noinspection ResultOfMethodCallIgnored
                             file.setReadable(true, false);
                             update.setPersistentStatus(UpdateStatus.Persistent.VERIFIED);
@@ -466,7 +468,7 @@ public class UpdaterController {
         new Thread(
                 () -> {
                     File file = update.getFile();
-                    if (file.exists() && !file.delete()) {
+                    if (file != null && file.exists() && !file.delete()) {
                         Log.e(TAG, "Could not delete " + file.getAbsolutePath());
                     }
                     mUpdatesDbHelper.removeUpdate(update.getDownloadId());
@@ -517,13 +519,15 @@ public class UpdaterController {
     }
 
     public boolean isDownloading(String downloadId) {
-        //noinspection ConstantConditions
-        return mDownloads.containsKey(downloadId)
-                && mDownloads.get(downloadId).mDownloadClient != null;
+        if (downloadId == null) {
+            return false;
+        }
+        DownloadEntry entry = mDownloads.get(downloadId);
+        return entry != null && entry.mDownloadClient != null;
     }
 
     public boolean hasActiveDownloads() {
-        return mActiveDownloads > 0;
+        return mActiveDownloads.get() > 0;
     }
 
     public boolean isVerifyingUpdate() {
@@ -545,6 +549,10 @@ public class UpdaterController {
 
     public boolean isInstallingABUpdate() {
         return ABUpdateInstaller.isInstallingUpdate(mContext);
+    }
+
+    public boolean isWaitingForReboot() {
+        return ABUpdateInstaller.isWaitingForReboot(mContext);
     }
 
     public boolean isWaitingForReboot(String downloadId) {

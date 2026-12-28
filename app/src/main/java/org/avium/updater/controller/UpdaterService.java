@@ -108,6 +108,9 @@ public class UpdaterService extends Service {
                                 intent.getStringExtra(UpdaterController.EXTRA_DOWNLOAD_ID);
                         if (UpdaterController.ACTION_UPDATE_STATUS.equals(intent.getAction())) {
                             UpdateInfo update = mUpdaterController.getUpdate(downloadId);
+                            if (update == null) {
+                                return;
+                            }
                             setNotificationTitle(update);
                             Bundle extras = new Bundle();
                             extras.putString(UpdaterController.EXTRA_DOWNLOAD_ID, downloadId);
@@ -116,10 +119,16 @@ public class UpdaterService extends Service {
                         } else if (UpdaterController.ACTION_DOWNLOAD_PROGRESS.equals(
                                 intent.getAction())) {
                             UpdateInfo update = mUpdaterController.getUpdate(downloadId);
+                            if (update == null) {
+                                return;
+                            }
                             handleDownloadProgressChange(update);
                         } else if (UpdaterController.ACTION_INSTALL_PROGRESS.equals(
                                 intent.getAction())) {
                             UpdateInfo update = mUpdaterController.getUpdate(downloadId);
+                            if (update == null) {
+                                return;
+                            }
                             setNotificationTitle(update);
                             handleInstallProgress(update);
                         } else if (UpdaterController.ACTION_UPDATE_REMOVED.equals(
@@ -128,12 +137,17 @@ public class UpdaterService extends Service {
                             Bundle extras = mNotificationBuilder.getExtras();
                             if (!isLocalUpdate
                                     && downloadId != null
+                                    && extras != null
                                     && downloadId.equals(
                                     extras.getString(
                                             UpdaterController.EXTRA_DOWNLOAD_ID))) {
                                 mNotificationBuilder.setExtras(null);
                                 UpdateInfo update = mUpdaterController.getUpdate(downloadId);
-                                if (update.getStatus() != UpdateStatus.INSTALLED) {
+                                boolean waitingForReboot =
+                                        ABUpdateInstaller.isWaitingForReboot(context, downloadId);
+                                if (!waitingForReboot
+                                        && (update == null
+                                                || update.getStatus() != UpdateStatus.INSTALLED)) {
                                     mNotificationManager.cancel(NOTIFICATION_ID);
                                 }
                             }
@@ -191,6 +205,11 @@ public class UpdaterService extends Service {
         } else if (ACTION_INSTALL_UPDATE.equals(intent.getAction())) {
             String downloadId = intent.getStringExtra(EXTRA_DOWNLOAD_ID);
             UpdateInfo update = mUpdaterController.getUpdate(downloadId);
+            if (update == null) {
+                Log.e(TAG, "Could not find update to install: " + downloadId);
+                tryStopSelf();
+                return START_NOT_STICKY;
+            }
             if (update.getPersistentStatus() != UpdateStatus.Persistent.VERIFIED) {
                 throw new IllegalArgumentException(update.getDownloadId() + " is not verified");
             }
@@ -206,10 +225,11 @@ public class UpdaterService extends Service {
                 }
             } catch (IOException e) {
                 Log.e(TAG, "Could not install update", e);
-                mUpdaterController
-                        .getActualUpdate(downloadId)
-                        .setStatus(UpdateStatus.INSTALLATION_FAILED);
-                mUpdaterController.notifyUpdateChange(downloadId);
+                Update actual = mUpdaterController.getActualUpdate(downloadId);
+                if (actual != null) {
+                    actual.setStatus(UpdateStatus.INSTALLATION_FAILED);
+                    mUpdaterController.notifyUpdateChange(downloadId);
+                }
             }
         } else if (ACTION_INSTALL_STOP.equals(intent.getAction())) {
             if (UpdateInstaller.isInstalling()) {
@@ -428,6 +448,7 @@ public class UpdaterService extends Service {
             }
             case INSTALLATION_FAILED: {
                 stopForeground(STOP_FOREGROUND_DETACH);
+                mNotificationBuilder.mActions.clear();
                 mNotificationBuilder.setStyle(null);
                 mNotificationBuilder.setSmallIcon(android.R.drawable.stat_sys_warning);
                 mNotificationBuilder.setProgress(0, 0, false);
@@ -448,7 +469,7 @@ public class UpdaterService extends Service {
             case INSTALLATION_SUSPENDED: {
                 stopForeground(STOP_FOREGROUND_DETACH);
                 // In case we pause before the first progress update
-                mNotificationBuilder.setProgress(100, update.getProgress(), false);
+                mNotificationBuilder.setProgress(100, update.getInstallProgress(), false);
                 mNotificationBuilder.mActions.clear();
                 String text = getString(R.string.installation_suspended_notification);
                 mNotificationStyle.bigText(text);

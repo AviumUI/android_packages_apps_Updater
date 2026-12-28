@@ -78,15 +78,40 @@ object Utils {
         return update
     }
 
+    private fun parseNumericVersionParts(version: String?): List<Int>? {
+        if (version.isNullOrBlank()) return null
+        val parts = version.trim().split(".")
+        val parsed = ArrayList<Int>(parts.size)
+        for (part in parts) {
+            val digits = part.takeWhile { it.isDigit() }
+            if (digits.isEmpty()) return null
+            parsed.add(digits.toIntOrNull() ?: return null)
+        }
+        return parsed
+    }
+
+    private fun compareVersions(current: String?, candidate: String?): Int {
+        val currentParts = parseNumericVersionParts(current) ?: return 0
+        val candidateParts = parseNumericVersionParts(candidate) ?: return 0
+        val maxLen = maxOf(currentParts.size, candidateParts.size)
+        for (i in 0 until maxLen) {
+            val a = if (i < currentParts.size) currentParts[i] else 0
+            val b = if (i < candidateParts.size) candidateParts[i] else 0
+            if (a != b) return a.compareTo(b)
+        }
+        return 0
+    }
+
     private fun isCompatible(update: UpdateBaseInfo): Boolean {
-        if (SystemProperties.get(Build.VERSION.RELEASE) > update.version) {
+        val currentRelease = Build.VERSION.RELEASE
+        if (compareVersions(currentRelease, update.version) > 0) {
             Log.d(
                 TAG,
                 (update.name +
                         " with version " +
                         update.version +
                         " is older than current Android version " +
-                        SystemProperties.get(Constants.PROP_BUILD_VERSION)),
+                        currentRelease),
             )
             return false
         }
@@ -297,10 +322,14 @@ object Utils {
         val files: Array<out File> = downloadPath.listFiles() ?: return
 
         // Ideally the database is empty when we get here
-        val dbHelper = UpdatesDbHelper(context)
         val knownPaths: MutableList<String> = ArrayList()
-        for (update in dbHelper.updates) {
-            knownPaths.add(update.file.absolutePath)
+        val dbHelper = UpdatesDbHelper(context)
+        try {
+            for (update in dbHelper.updates) {
+                update.file?.absolutePath?.let { knownPaths.add(it) }
+            }
+        } finally {
+            dbHelper.close()
         }
         for (file: File in files) {
             if (!knownPaths.contains(file.absolutePath)) {
@@ -347,10 +376,10 @@ object Utils {
     @JvmStatic
     @Throws(IOException::class)
     fun isABUpdate(file: File?): Boolean {
-        val zipFile = ZipFile(file)
-        val isAB: Boolean = isABUpdate(zipFile)
-        zipFile.close()
-        return isAB
+        if (file == null) return false
+        ZipFile(file).use { zipFile ->
+            return isABUpdate(zipFile)
+        }
     }
 
     @JvmStatic
@@ -375,7 +404,7 @@ object Utils {
     @JvmStatic
     fun isUpdateCheckEnabled(context: Context): Boolean {
         val prefs: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
-        return prefs.getBoolean(Constants.PREF_AUTO_UPDATES_CHECK, true)
+        return prefs.getBoolean(Constants.PREF_AUTO_UPDATES_CHECK, Constants.DEFAULT_AUTO_UPDATES_CHECK)
     }
 
     val isRecoveryUpdateExecPresent: Boolean

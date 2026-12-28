@@ -102,8 +102,10 @@ class SettingsActivity : AppCompatActivity() {
         val showUpdateRecovery = !resources.getBoolean(R.bool.config_hideRecoveryUpdate) &&
             Utils.isRecoveryUpdateExecPresent
 
-        val initialAutoCheck = sharedPrefs.getBoolean(Constants.PREF_AUTO_UPDATES_CHECK, false)
-        val initialAbPerfMode = sharedPrefs.getBoolean(Constants.PREF_AB_PERF_MODE, true)
+        val initialAutoCheck =
+            sharedPrefs.getBoolean(Constants.PREF_AUTO_UPDATES_CHECK, Constants.DEFAULT_AUTO_UPDATES_CHECK)
+        val initialAbPerfMode =
+            sharedPrefs.getBoolean(Constants.PREF_AB_PERF_MODE, Constants.DEFAULT_AB_PERF_MODE)
         val initialUpdateRecovery = if (showUpdateRecovery) {
             SystemProperties.getBoolean(Constants.UPDATE_RECOVERY_PROPERTY, false)
         } else {

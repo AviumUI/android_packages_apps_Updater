@@ -411,7 +411,11 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
         }
 
         val sortedUpdates = controller.updates.sortedByDescending { it.timestamp }
-        if (sortedUpdates.isEmpty()) {
+        val rebootWaiting = sortedUpdates.firstOrNull { controller.isWaitingForReboot(it.downloadId) }
+        if (rebootWaiting != null) {
+            latestDownloadId = rebootWaiting.downloadId
+            refreshUpdateState(latestDownloadId)
+        } else if (sortedUpdates.isEmpty()) {
             latestDownloadId = ""
             refreshUpdateState("")
         } else {
@@ -558,6 +562,22 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
         val controller = updaterController
         if (downloadId.isEmpty() || controller == null) {
             latestDownloadId = ""
+            if (controller != null && controller.isWaitingForReboot()) {
+                uiState = uiState.copy(
+                    isCheckingUpdates = false,
+                    checkFailed = false,
+                    statusTitleRes = R.string.installing_update_finished,
+                    statusKind = StatusKind.READY_TO_REBOOT,
+                    updateSnapshot = null,
+                    progressState = null,
+                    showMeteredWarning = false,
+                    primaryAction = ActionState(UpdateAction.REBOOT, enabled = true),
+                    secondaryAction = null,
+                    canExportUpdate = false,
+                    isBusy = isBusy(controller),
+                )
+                return
+            }
             uiState = uiState.copy(
                 isCheckingUpdates = false,
                 checkFailed = false,
@@ -583,7 +603,9 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
 
         latestDownloadId = downloadId
         val isLocal = Update.LOCAL_ID == update.downloadId
-        if (isLocal &&
+        val waitingForReboot = controller.isWaitingForReboot(downloadId)
+        if (!waitingForReboot &&
+            isLocal &&
             update.status == UpdateStatus.DELETED &&
             update.persistentStatus == UpdateStatus.Persistent.UNKNOWN
         ) {
@@ -890,7 +912,7 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
         }
     }
 
-    private fun openInstallDialog(downloadId: String) {
+    private fun checkInstallPrerequisites(): Boolean {
         if (!isBatteryLevelOk) {
             val message = resources.getString(
                 R.string.dialog_battery_low_message_pct,
@@ -901,13 +923,20 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
                 title = getString(R.string.dialog_battery_low_title),
                 message = message,
             )
-            return
+            return false
         }
         if (isScratchMounted) {
             activeDialog = UpdaterDialog.InfoNotice(
                 title = getString(R.string.dialog_scratch_mounted_title),
                 message = getString(R.string.dialog_scratch_mounted_message),
             )
+            return false
+        }
+        return true
+    }
+
+    private fun openInstallDialog(downloadId: String) {
+        if (!checkInstallPrerequisites()) {
             return
         }
         val update = updaterController?.getUpdate(downloadId) ?: return
@@ -970,7 +999,9 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
             is UpdaterDialog.ImportSuccess -> {
                 latestDownloadId = dialog.update.downloadId
                 refreshUpdateState(dialog.update.downloadId)
-                Utils.triggerUpdate(this, dialog.update.downloadId)
+                if (checkInstallPrerequisites()) {
+                    Utils.triggerUpdate(this, dialog.update.downloadId)
+                }
             }
 
             is UpdaterDialog.ImportFailure,

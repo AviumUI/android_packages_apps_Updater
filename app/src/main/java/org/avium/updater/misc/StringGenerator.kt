@@ -26,21 +26,21 @@ import java.util.TimeZone
 object StringGenerator {
     @JvmStatic
     fun getTimeLocalized(context: Context, unixTimestamp: Long): String {
-        val f = DateFormat.getTimeInstance(DateFormat.SHORT, getCurrentLocale(context)!!)
+        val f = DateFormat.getTimeInstance(DateFormat.SHORT, getCurrentLocale(context))
         val date = Date(unixTimestamp * 1000)
         return f.format(date)
     }
 
     @JvmStatic
     fun getDateLocalized(context: Context, dateFormat: Int, unixTimestamp: Long): String {
-        val f = DateFormat.getDateInstance(dateFormat, getCurrentLocale(context)!!)
+        val f = DateFormat.getDateInstance(dateFormat, getCurrentLocale(context))
         val date = Date(unixTimestamp * 1000)
         return f.format(date)
     }
 
     @JvmStatic
     fun getDateLocalizedUTC(context: Context, dateFormat: Int, unixTimestamp: Long): String {
-        val f = DateFormat.getDateInstance(dateFormat, getCurrentLocale(context)!!)
+        val f = DateFormat.getDateInstance(dateFormat, getCurrentLocale(context))
         f.timeZone = TimeZone.getTimeZone("UTC")
         val date = Date(unixTimestamp * 1000)
         return f.format(date)
@@ -64,7 +64,10 @@ object StringGenerator {
         }
     }
 
-    private fun getCurrentLocale(context: Context): Locale? {
-        return context.resources.configuration.locales.getFirstMatch(context.resources.assets.locales)
+    private fun getCurrentLocale(context: Context): Locale {
+        val locales = context.resources.configuration.locales
+        return locales.getFirstMatch(context.resources.assets.locales)
+            ?: (if (!locales.isEmpty) locales[0] else null)
+            ?: Locale.getDefault()
     }
 }

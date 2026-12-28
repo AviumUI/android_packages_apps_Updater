@@ -33,7 +33,7 @@ import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
-import java.io.InputStream
+import java.io.InterruptedIOException
 import java.nio.charset.StandardCharsets
 import java.text.DateFormat
 import java.util.zip.ZipFile
@@ -96,23 +96,32 @@ class UpdateImporter(private val activity: Activity, private val callbacks: Call
             activity.contentResolver.openFileDescriptor(uri, "r")
                 ?: throw IOException("Failed to obtain fileDescriptor")
 
-        val iStream = FileInputStream(parcelDescriptor.fileDescriptor)
         val downloadDir = Utils.getDownloadPath(activity)
         val outFile = File(downloadDir, FILE_NAME)
         if (outFile.exists()) {
             outFile.delete()
         }
-        val oStream = FileOutputStream(outFile)
 
-        var read: Int
-        val buffer = ByteArray(4096)
-        while ((iStream.read(buffer).also { read = it }) > 0) {
-            oStream.write(buffer, 0, read)
+        try {
+            parcelDescriptor.use { pfd ->
+                FileInputStream(pfd.fileDescriptor).use { iStream ->
+                    FileOutputStream(outFile).use { oStream ->
+                        var read: Int
+                        val buffer = ByteArray(16 * 1024)
+                        while ((iStream.read(buffer).also { read = it }) > 0) {
+                            if (Thread.currentThread().isInterrupted) {
+                                throw InterruptedIOException("Update import cancelled")
+                            }
+                            oStream.write(buffer, 0, read)
+                        }
+                        oStream.flush()
+                    }
+                }
+            }
+        } catch (e: IOException) {
+            outFile.delete()
+            throw e
         }
-        oStream.flush()
-        oStream.close()
-        iStream.close()
-        parcelDescriptor.close()
 
         outFile.setReadable(true, false)
 
@@ -174,47 +183,29 @@ class UpdateImporter(private val activity: Activity, private val callbacks: Call
             Log.e(TAG, "Failed to parse timestamp number from zip metadata file", e)
         }
 
-        Log.e(TAG, "Couldn't find timestamp in zip file, falling back to \$now")
-        return System.currentTimeMillis()
+        Log.e(TAG, "Couldn't find timestamp in zip file, falling back to current time")
+        return System.currentTimeMillis() / 1000L
     }
 
     @Throws(IOException::class)
     private fun readZippedFile(file: File): String {
         val sb = StringBuilder()
-        var iStream: InputStream? = null
-
         try {
             ZipFile(file).use { zip ->
-                val iterator = zip.entries()
-                while (iterator.hasMoreElements()) {
-                    val entry = iterator.nextElement()
-                    if (METADATA_PATH != entry.name) {
-                        continue
+                val entry = zip.getEntry(METADATA_PATH)
+                    ?: throw FileNotFoundException("Couldn't find $METADATA_PATH in ${file.name}")
+                zip.getInputStream(entry).use { iStream ->
+                    val buffer = ByteArray(1024)
+                    var read: Int
+                    while ((iStream.read(buffer).also { read = it }) > 0) {
+                        sb.append(String(buffer, 0, read, StandardCharsets.UTF_8))
                     }
-
-                    iStream = zip.getInputStream(entry)
-                    break
-                }
-
-                if (iStream == null) {
-                    throw FileNotFoundException("Couldn't find " + METADATA_PATH + " in " + file.name)
-                }
-
-                val buffer = ByteArray(1024)
-                var read: Int
-                while ((iStream!!.read(buffer).also { read = it }) > 0) {
-                    sb.append(String(buffer, 0, read, StandardCharsets.UTF_8))
                 }
             }
         } catch (e: IOException) {
             Log.e(TAG, "Failed to read file from zip package", e)
             throw e
-        } finally {
-            if (iStream != null) {
-                iStream!!.close()
-            }
         }
-
         return sb.toString()
     }
 
