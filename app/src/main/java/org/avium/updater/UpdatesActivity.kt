@@ -372,9 +372,15 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
             .setMessage(getString(R.string.local_update_import_success, update.version))
             .setPositiveButton(R.string.local_update_import_install) { _: DialogInterface?, _: Int ->
                 // Update UI
+                mLatestDownloadId = update.downloadId
                 updateUI(update.downloadId)
                 updatesList
-                triggerUpdate(this, update.downloadId)
+                val prereqDialog = getInstallPrerequisiteErrorDialog()
+                if (prereqDialog != null) {
+                    prereqDialog.show()
+                } else {
+                    triggerUpdate(this, update.downloadId)
+                }
             }
             .setNegativeButton(android.R.string.cancel) { _: DialogInterface?, _: Int ->
                 deleteUpdate.run()
@@ -538,11 +544,15 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
             }
         }
 
-        val sortedUpdates: List<UpdateInfo> = controller.updates
-        if (sortedUpdates.isEmpty()) {
+        val sortedUpdates: List<UpdateInfo> = controller.updates.sortedByDescending { it.timestamp }
+        val rebootWaiting = sortedUpdates.firstOrNull { controller.isWaitingForReboot(it.downloadId) }
+        if (rebootWaiting != null) {
+            mLatestDownloadId = rebootWaiting.downloadId
+            updateUI(mLatestDownloadId)
+        } else if (sortedUpdates.isEmpty()) {
+            mLatestDownloadId = ""
             updateUI("")
         } else {
-            sortedUpdates.sortedByDescending { it.timestamp }
             mLatestDownloadId = sortedUpdates[0].downloadId
             updateUI(mLatestDownloadId)
         }
@@ -708,7 +718,7 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
             return
         }
 
-        val update: UpdateInfo = mUpdaterController!!.getUpdate(downloadId)
+        val update: UpdateInfo = mUpdaterController?.getUpdate(downloadId) ?: return
         when (update.status) {
             UpdateStatus.PAUSED_ERROR -> {
                 setupButtonAction(Action.DELETE, mSecondaryActionButton, true)
@@ -731,8 +741,24 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
     }
 
     private fun updateUI(downloadId: String) {
-        if (mLatestDownloadId.isEmpty()) {
+        val controller = mUpdaterController
+        if (downloadId.isEmpty() || controller == null) {
+            mLatestDownloadId = ""
+            if (controller != null && controller.isWaitingForReboot()) {
+                mUpdateIcon.setImageResource(R.drawable.ic_system_update_success)
+                mUpdateStatus.setText(R.string.installing_update_finished)
+                mCurrentBuildInfo.isVisible = false
+                mChangelogSection.isVisible = false
+                mWarnMeteredConnectionCard.isVisible = false
+                mProgress.isVisible = false
+                mSecondaryActionButton.isVisible = false
+                mPrimaryActionButton.isVisible = true
+                setupButtonAction(Action.REBOOT, mPrimaryActionButton, true)
+                mSwipeRefresh.isEnabled = false
+                return
+            }
             setupButtonAction(Action.CHECK_UPDATES, mPrimaryActionButton, true)
+            mPrimaryActionButton.isVisible = true
             mUpdateIcon.setImageResource(R.drawable.ic_system_update)
             mUpdateStatus.setText(R.string.system_up_to_date)
             mCurrentBuildInfo.isVisible = true
@@ -740,12 +766,29 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
             return
         }
 
-        val update: UpdateInfo = mUpdaterController!!.getUpdate(downloadId) ?: return
+        val update: UpdateInfo = controller.getUpdate(downloadId) ?: return
+
+        mLatestDownloadId = downloadId
+        val isLocal = Update.LOCAL_ID == update.downloadId
+        val waitingForReboot = controller.isWaitingForReboot(downloadId)
+        if (!waitingForReboot &&
+            isLocal &&
+            update.status == UpdateStatus.DELETED &&
+            update.persistentStatus == UpdateStatus.Persistent.UNKNOWN
+        ) {
+            mLatestDownloadId = ""
+            updateUI("")
+            return
+        }
 
         mUpdateStatus.setText(R.string.system_update_available)
         mProgress.isVisible = false
         mCurrentBuildInfo.isVisible = false
-        setChangelogs(mChangelogSection)
+        if (isLocal) {
+            mChangelogSection.isVisible = false
+        } else {
+            setChangelogs(mChangelogSection)
+        }
 
         val activeLayout: Boolean =
             update.persistentStatus == UpdateStatus.Persistent.INCOMPLETE ||
@@ -895,7 +938,7 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
             .setNegativeButton(android.R.string.cancel, null)
     }
 
-    private fun getInstallDialog(downloadId: String): MaterialAlertDialogBuilder {
+    private fun getInstallPrerequisiteErrorDialog(): MaterialAlertDialogBuilder? {
         if (!isBatteryLevelOk) {
             val resources: Resources = resources
             val message: String =
@@ -915,6 +958,11 @@ class UpdatesActivity : AppCompatActivity(), UpdateImporter.Callbacks {
                 .setMessage(R.string.dialog_scratch_mounted_message)
                 .setPositiveButton(android.R.string.ok, null)
         }
+        return null
+    }
+
+    private fun getInstallDialog(downloadId: String): MaterialAlertDialogBuilder {
+        getInstallPrerequisiteErrorDialog()?.let { return it }
         val update: UpdateInfo = mUpdaterController!!.getUpdate(downloadId)
         val resId: Int =
             try {

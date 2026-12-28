@@ -85,7 +85,7 @@ class SettingsActivity : CollapsingToolbarBaseActivity() {
 
             abPerfMode?.let {
                 if (supportsPerfMode()) {
-                    it.isChecked = sharedPreference.getBoolean(Constants.PREF_AB_PERF_MODE, true)
+                    it.isChecked = sharedPreference.getBoolean(Constants.PREF_AB_PERF_MODE, Constants.DEFAULT_AB_PERF_MODE)
                 } else {
                     generalCategory.removePreference(it)
                 }
@@ -128,7 +128,7 @@ class SettingsActivity : CollapsingToolbarBaseActivity() {
             }
 
             autoUpdateCheck.let {
-                it.isChecked = sharedPreference.getBoolean(Constants.PREF_AUTO_UPDATES_CHECK, false)
+                it.isChecked = sharedPreference.getBoolean(Constants.PREF_AUTO_UPDATES_CHECK, Constants.DEFAULT_AUTO_UPDATES_CHECK)
                 it.onPreferenceChangeListener =
                     Preference.OnPreferenceChangeListener { _, newValue ->
                         sharedPreference
