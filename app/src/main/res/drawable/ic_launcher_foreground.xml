@@ -1,29 +1,13 @@
-<?xml version="1.0" encoding="utf-8" ?>
-<!--
-     SPDX-FileCopyrightText: 2025 PixelOS
-     SPDX-License-Identifier: Apache-2.0
--->
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:scaleX="0.66"
-        android:scaleY="0.66"
-        android:translateX="18.36"
-        android:translateY="18.36">
-        <group>
-            <clip-path android:pathData="M0,0h108v108h-108z" />
-            <path
-                android:fillColor="#00000000"
-                android:pathData="M30,24L78,24A6,6 0,0 1,84 30L84,126A6,6 0,0 1,78 132L30,132A6,6 0,0 1,24 126L24,30A6,6 0,0 1,30 24z"
-                android:strokeWidth="3.1"
-                android:strokeColor="#ffffff" />
-            <path
-                android:fillColor="#ffffff"
-                android:fillType="evenOdd"
-                android:pathData="M55.56,69.58V66.47H58.67V63.36H61.78V60.24H55.56V47.8H52.44V60.24H46.22V63.36H49.33V66.47H52.44V69.58H55.56ZM68,66.47V72.69V75.8H40V66.47H43.11V72.69H64.89V66.47H68Z" />
-        </group>
-    </group>
+    <path
+        android:fillColor="#7CC4FA"
+        android:pathData="M54,50 L71.2,64.8 C72.8,66.2 72.9,68.6 71.5,70.2 C70.1,71.8 67.7,71.9 66.1,70.5 L54,60.1 L41.9,70.5 C40.3,71.9 37.9,71.8 36.5,70.2 C35.1,68.6 35.2,66.2 36.8,64.8 L54,50 Z" />
+    <path
+        android:fillColor="#1976D2"
+        android:pathData="M54,34.5 L71.2,49.3 C72.8,50.7 72.9,53.1 71.5,54.7 C70.1,56.3 67.7,56.4 66.1,55 L54,44.6 L41.9,55 C40.3,56.4 37.9,56.3 36.5,54.7 C35.1,53.1 35.2,50.7 36.8,49.3 L54,34.5 Z" />
 </vector>
